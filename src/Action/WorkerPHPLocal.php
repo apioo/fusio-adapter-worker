@@ -66,7 +66,7 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
             throw new \RuntimeException('No action name available');
         }
 
-        $actionFile = $this->getActionFile($action);
+        $actionFile = $this->getActionFile($action, $context->getAction()?->getHash());
 
         // it could be that the file is not longer available since we store the source code in the cache. I.e. if we
         // update a docker container the cache files are not transferred to the new container, because of this we check
@@ -122,12 +122,12 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
         }
     }
 
-    private function getActionFile(string $name): string
+    private function getActionFile(string $name, ?string $hash = null): string
     {
         if (empty($this->basePath)) {
             throw new \RuntimeException('No base path provided');
         }
 
-        return $this->basePath . '/php_local_' . substr(md5($name), 0, 8) . '.php';
+        return $this->basePath . '/php_local_' . substr(md5($name . $hash), 0, 8) . '.php';
     }
 }
