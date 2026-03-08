@@ -66,6 +66,10 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
         }
 
         $name = $action->getName();
+        if (empty($name)) {
+            throw new ConfigurationException('No action name available');
+        }
+
         if (method_exists($action, 'getHash')) {
             $hash = $action->getHash();
             if (!empty($hash)) {

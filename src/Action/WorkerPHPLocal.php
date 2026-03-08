@@ -28,10 +28,12 @@ use Fusio\Engine\ContextInterface;
 use Fusio\Engine\Exception\ConfigurationException;
 use Fusio\Engine\Form\BuilderInterface;
 use Fusio\Engine\Form\ElementFactoryInterface;
+use Fusio\Engine\Model;
 use Fusio\Engine\ParametersInterface;
 use Fusio\Engine\RequestInterface;
 use Fusio\Engine\Worker\ExecuteBuilderInterface;
 use PSX\Http\Environment\HttpResponseInterface;
+use RuntimeException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -61,23 +63,33 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
 
     public function handle(RequestInterface $request, ParametersInterface $configuration, ContextInterface $context): HttpResponseInterface
     {
-        $action = $context->getAction()?->getName();
-        if ($action === null || $action === '') {
-            throw new \RuntimeException('No action name available');
+        $action = $context->getAction();
+        if (!$action instanceof Model\ActionInterface) {
+            throw new ConfigurationException('Provided context does not action an action');
         }
 
-        $actionFile = $this->getActionFile($action, $context->getAction()?->getHash());
+        $name = $action->getName();
+        if (empty($name)) {
+            throw new ConfigurationException('No action name available');
+        }
+
+        $hash = null;
+        if (method_exists($action, 'getHash')) {
+            $hash = $action->getHash();
+        }
+
+        $actionFile = $this->getActionFile($name, $hash);
 
         // it could be that the file is not longer available since we store the source code in the cache. I.e. if we
         // update a docker container the cache files are not transferred to the new container, because of this we check
         // here the file and write it again to the cache
         if (!is_file($actionFile)) {
-            $this->onCreate($action, $configuration);
+            $this->onCreate($name, $configuration, $hash);
         }
 
         $handler = require $actionFile;
         if (!is_callable($handler)) {
-            throw new \RuntimeException('Provided action does not return a callable');
+            throw new RuntimeException('Provided action does not return a callable');
         }
 
         $execute = $this->executeBuilder->build($request, $context);
@@ -97,37 +109,50 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
         $builder->add($elementFactory->newTextArea('code', 'Code', 'php', 'The PHP code of this action'));
     }
 
-    public function onCreate(string $name, ParametersInterface $config): void
+    public function onCreate(string $name, ParametersInterface $config, ?string $hash = null): void
     {
         $file = $this->getActionFile($name);
         $code = $config->get('code') ?? throw new ConfigurationException('No code provided');
 
         file_put_contents($file, $code);
-    }
 
-    public function onUpdate(string $name, ParametersInterface $config): void
-    {
-        $file = $this->getActionFile($name);
-        $code = $config->get('code') ?? throw new ConfigurationException('No code provided');
-
-        file_put_contents($file, $code);
-    }
-
-    public function onDelete(string $name, ParametersInterface $config): void
-    {
-        $file = $this->getActionFile($name);
-
-        if (is_file($file)) {
-            unlink($file);
+        if (!empty($hash)) {
+            file_put_contents($this->getActionFile($name, $hash), $code);
         }
+    }
+
+    public function onUpdate(string $name, ParametersInterface $config, ?string $hash = null): void
+    {
+        $file = $this->getActionFile($name);
+        $code = $config->get('code') ?? throw new ConfigurationException('No code provided');
+
+        file_put_contents($file, $code);
+
+        if (!empty($hash)) {
+            file_put_contents($this->getActionFile($name, $hash), $code);
+        }
+    }
+
+    public function onDelete(string $name, ParametersInterface $config, ?string $hash = null): void
+    {
     }
 
     private function getActionFile(string $name, ?string $hash = null): string
     {
         if (empty($this->basePath)) {
-            throw new \RuntimeException('No base path provided');
+            throw new RuntimeException('No base path provided');
         }
 
-        return $this->basePath . '/php_local_' . substr(md5($name . $hash), 0, 8) . '.php';
+        $baseDir = $this->basePath . '/' . $name;
+        if (!is_dir($baseDir)) {
+            mkdir($baseDir);
+        }
+
+        $fileName = 'main';
+        if (!empty($hash)) {
+            $fileName = $hash;
+        }
+
+        return $baseDir . '/' . $fileName . '.php';
     }
 }
