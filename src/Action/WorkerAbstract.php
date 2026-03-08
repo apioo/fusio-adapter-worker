@@ -70,6 +70,7 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
             throw new ConfigurationException('No action name available');
         }
 
+        /** @phpstan-ignore function.alreadyNarrowedType */
         if (method_exists($action, 'getHash')) {
             $hash = $action->getHash();
             if (!empty($hash)) {

@@ -74,6 +74,7 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
         }
 
         $hash = null;
+        /** @phpstan-ignore function.alreadyNarrowedType */
         if (method_exists($action, 'getHash')) {
             $hash = $action->getHash();
         }
