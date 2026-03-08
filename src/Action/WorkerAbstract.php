@@ -28,6 +28,7 @@ use Fusio\Engine\ContextInterface;
 use Fusio\Engine\Exception\ConfigurationException;
 use Fusio\Engine\Form\BuilderInterface;
 use Fusio\Engine\Form\ElementFactoryInterface;
+use Fusio\Engine\Model;
 use Fusio\Engine\ParametersInterface;
 use Fusio\Engine\RequestInterface;
 use Fusio\Engine\Worker\ExecuteBuilderInterface;
@@ -59,7 +60,20 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
             throw new ConfigurationException('Provided an invalid worker connection');
         }
 
-        $response = $client->execute($context->getAction()?->getName() ?? '', $this->executeBuilder->build($request, $context));
+        $action = $context->getAction();
+        if (!$action instanceof Model\ActionInterface) {
+            throw new ConfigurationException('Provided context does not action an action');
+        }
+
+        $name = $action->getName();
+        if (method_exists($action, 'getHash')) {
+            $hash = $action->getHash();
+            if (!empty($hash)) {
+                $name.= '@' . $hash;
+            }
+        }
+
+        $response = $client->execute($name, $this->executeBuilder->build($request, $context));
 
         $events = $response->getEvents();
         if ($events !== null) {
@@ -99,7 +113,7 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
         $builder->add($elementFactory->newTextArea('code', 'Code', $this->getLanguage(), ''));
     }
 
-    public function onCreate(string $name, ParametersInterface $config): void
+    public function onCreate(string $name, ParametersInterface $config, ?string $hash = null): void
     {
         $connection = $this->connector->getConnection($config->get('worker'));
         if (!$connection instanceof Client) {
@@ -110,9 +124,13 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
         $update->setCode($config->get('code'));
 
         $connection->put($name, $update);
+
+        if (!empty($hash)) {
+            $connection->put($name . '@' . $hash, $update);
+        }
     }
 
-    public function onUpdate(string $name, ParametersInterface $config): void
+    public function onUpdate(string $name, ParametersInterface $config, ?string $hash = null): void
     {
         $connection = $this->connector->getConnection($config->get('worker'));
         if (!$connection instanceof Client) {
@@ -123,9 +141,13 @@ abstract class WorkerAbstract extends ActionAbstract implements LifecycleInterfa
         $update->setCode($config->get('code'));
 
         $connection->put($name, $update);
+
+        if (!empty($hash)) {
+            $connection->put($name . '@' . $hash, $update);
+        }
     }
 
-    public function onDelete(string $name, ParametersInterface $config): void
+    public function onDelete(string $name, ParametersInterface $config, ?string $hash = null): void
     {
         $connection = $this->connector->getConnection($config->get('worker'));
         if (!$connection instanceof Client) {
