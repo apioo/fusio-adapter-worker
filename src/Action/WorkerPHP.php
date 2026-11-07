@@ -20,6 +20,11 @@
 
 namespace Fusio\Adapter\Worker\Action;
 
+use Fusio\Engine\Form\Source\PhpCode;
+use Fusio\Engine\Form\SourceInterface;
+use Fusio\Engine\Form\SourceResolverInterface;
+use Fusio\Engine\ParametersInterface;
+
 /**
  * WorkerPHP
  *
@@ -27,11 +32,21 @@ namespace Fusio\Adapter\Worker\Action;
  * @license http://www.apache.org/licenses/LICENSE-2.0
  * @link    https://www.fusio-project.org
  */
-class WorkerPHP extends WorkerAbstract
+class WorkerPHP extends WorkerAbstract implements SourceResolverInterface
 {
     public function getName(): string
     {
         return 'Worker-PHP';
+    }
+
+    public function resolveFormSource(ParametersInterface $configuration): ?SourceInterface
+    {
+        $code = $configuration->get('code');
+        if (empty($code) || !is_string($code)) {
+            return null;
+        }
+
+        return new PhpCode($code);
     }
 
     /**

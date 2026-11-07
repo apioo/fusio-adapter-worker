@@ -28,6 +28,9 @@ use Fusio\Engine\ContextInterface;
 use Fusio\Engine\Exception\ConfigurationException;
 use Fusio\Engine\Form\BuilderInterface;
 use Fusio\Engine\Form\ElementFactoryInterface;
+use Fusio\Engine\Form\Source\PhpCode;
+use Fusio\Engine\Form\SourceInterface;
+use Fusio\Engine\Form\SourceResolverInterface;
 use Fusio\Engine\Model;
 use Fusio\Engine\ParametersInterface;
 use Fusio\Engine\RequestInterface;
@@ -43,7 +46,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * @license http://www.apache.org/licenses/LICENSE-2.0
  * @link    https://www.fusio-project.org
  */
-class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, ConfigurableInterface
+class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, ConfigurableInterface, SourceResolverInterface
 {
     private ExecuteBuilderInterface $executeBuilder;
     private string $basePath;
@@ -81,7 +84,7 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
 
         $actionFile = $this->getActionFile($name, $hash);
 
-        // it could be that the file is not longer available since we store the source code in the cache. I.e. if we
+        // it could be that the file is no longer available since we store the source code in the cache. I.e. if we
         // update a docker container the cache files are not transferred to the new container, because of this we check
         // here the file and write it again to the cache
         if (!is_file($actionFile)) {
@@ -136,6 +139,16 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
 
     public function onDelete(string $name, ParametersInterface $config, ?string $hash = null): void
     {
+    }
+
+    public function resolveFormSource(ParametersInterface $configuration): ?SourceInterface
+    {
+        $code = $configuration->get('code');
+        if (empty($code) || !is_string($code)) {
+            return null;
+        }
+
+        return new PhpCode($code);
     }
 
     private function getActionFile(string $name, ?string $hash = null): string
