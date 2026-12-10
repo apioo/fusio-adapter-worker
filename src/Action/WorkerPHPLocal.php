@@ -20,8 +20,10 @@
 
 namespace Fusio\Adapter\Worker\Action;
 
+use Fusio\Adapter\Worker\Validator\PhpCodeValidator;
 use Fusio\Engine\Action\LifecycleInterface;
 use Fusio\Engine\Action\RuntimeInterface;
+use Fusio\Engine\Action\ValidatableInterface;
 use Fusio\Engine\ActionAbstract;
 use Fusio\Engine\ConfigurableInterface;
 use Fusio\Engine\ContextInterface;
@@ -46,17 +48,19 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * @license http://www.apache.org/licenses/LICENSE-2.0
  * @link    https://www.fusio-project.org
  */
-class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, ConfigurableInterface, SourceResolverInterface
+class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, ValidatableInterface, ConfigurableInterface, SourceResolverInterface
 {
     private ExecuteBuilderInterface $executeBuilder;
     private string $basePath;
+    private PhpCodeValidator $codeValidator;
 
-    public function __construct(RuntimeInterface $runtime, ExecuteBuilderInterface $executeBuilder, #[Autowire(param: 'psx_path_cache')] string $basePath)
+    public function __construct(RuntimeInterface $runtime, ExecuteBuilderInterface $executeBuilder, #[Autowire(param: 'psx_path_cache')] string $basePath, PhpCodeValidator $codeValidator)
     {
         parent::__construct($runtime);
 
         $this->executeBuilder = $executeBuilder;
         $this->basePath = $basePath;
+        $this->codeValidator = $codeValidator;
     }
 
     public function getName(): string
@@ -111,6 +115,11 @@ class WorkerPHPLocal extends ActionAbstract implements LifecycleInterface, Confi
     public function configure(BuilderInterface $builder, ElementFactoryInterface $elementFactory): void
     {
         $builder->add($elementFactory->newTextArea('code', 'Code', 'php', 'The PHP code of this action'));
+    }
+
+    public function validate(ParametersInterface $config): array
+    {
+        return $this->codeValidator->validate($config->get('code'));
     }
 
     public function onCreate(string $name, ParametersInterface $config, ?string $hash = null): void
