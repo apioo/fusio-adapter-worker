@@ -49,9 +49,6 @@ class WorkerPHP extends WorkerAbstract implements SourceResolverInterface
         return new PhpCode($code);
     }
 
-    /**
-     * @psalm-return 'php'
-     */
     protected function getLanguage(): string
     {
         return 'php';
